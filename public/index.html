@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neng Photos</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233b82f6'/%3E%3Cstop offset='1' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M9 23V9h3l8 10V9h3v14h-3L12 13v10z' fill='white'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div id="root"></div>
+    <noscript>Neng Photos needs JavaScript enabled to run.</noscript>
+
+    <!-- Locally served dependencies (no CDN needed, works offline). -->
+    <script src="/vendor/react.js"></script>
+    <script src="/vendor/react-dom.js"></script>
+    <script src="/vendor/babel.min.js"></script>
+
+    <!-- Shared pure helpers (also unit-tested from Node). -->
+    <script src="/js/pure.js"></script>
+
+    <!-- Application, written in JSX and compiled in the browser by Babel. -->
+    <script type="text/babel" data-presets="react" src="/js/core.jsx"></script>
+    <script type="text/babel" data-presets="react" src="/js/app.jsx"></script>
+</body>
+</html>
