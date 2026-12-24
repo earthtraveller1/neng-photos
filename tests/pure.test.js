@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const pure = require('../public/js/pure.js');
+const pure = require('../dist/pure.cjs');
 
 function pixelBuffer(width, height, rgba) {
     const data = new Uint8ClampedArray(width * height * 4);

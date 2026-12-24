@@ -1,8 +1,8 @@
 # Neng Photos
 
-A compact, browser-based Photoshop clone built with React 18 (loaded from local
-vendored UMD builds), browser-compiled JSX via Babel standalone, a plain Node.js
-+ Express backend, and no build step.
+A compact, browser-based Photoshop clone built with React 18 and TypeScript,
+bundled ahead of time with esbuild, and served by a TypeScript Express backend.
+There is no in-browser JSX compilation and no Babel standalone dependency.
 
 ## Running
 
@@ -11,6 +11,16 @@ npm install
 npm start
 # open http://localhost:3000
 ```
+
+`npm start` runs the production build (browser bundle, server bundle, and
+shared pure-logic bundle) and then starts the server.
+
+Useful scripts:
+
+- `npm run build` — bundle `src/main.tsx` to `public/dist/app.js`, `src/server.ts`
+  to `dist/server.cjs`, and `src/lib/pure.ts` to `dist/pure.cjs` with esbuild.
+- `npm run typecheck` — strict TypeScript check (`tsc --noEmit`).
+- `npm test` — type-check, build, and run the Node test suite.
 
 Environment variables:
 
@@ -65,26 +75,40 @@ Press `?` or open **Help → Keyboard Shortcuts** for the full list. Highlights:
 npm test
 ```
 
-Uses Node's built-in test runner:
+Uses Node's built-in test runner against the compiled outputs:
 
 - `tests/pure.test.js` — color math, adjustments, pixel filters, flood fill,
-  rectangle helpers, project payload validation.
-- `tests/server.test.js` — static/vendor routes, project CRUD lifecycle,
-  validation errors, unsafe project IDs, corrupt files.
-- `tests/frontend.test.js` — Babel compilation of the JSX sources, script order
-  in `index.html`, and presence of key feature code paths.
+  rectangle helpers, project payload validation (`dist/pure.cjs`).
+- `tests/server.test.js` — static/built-bundle routes, vendor routes, project
+  CRUD lifecycle, validation errors, unsafe project IDs, corrupt files
+  (`dist/server.cjs` via the `server.js` compatibility shim).
+- `tests/frontend.test.js` — built bundle wiring in `index.html`, TypeScript /
+  build-tool configuration, component/module split, and presence of key
+  feature code paths in the `src/` tree.
 
 ## Project layout
 
-- `server.js` — Express app, project API under `/api/projects`, static files,
-  vendored React/ReactDOM/Babel routes, SPA fallback.
-- `public/index.html` — entry point loading vendor scripts, `pure.js`, then
-  `core.jsx` and `app.jsx` as `text/babel` scripts.
-- `public/js/pure.js` — pure logic shared by browser, server validation and
-  tests (UMD export `window.NengPure` / `module.exports`).
-- `public/js/core.jsx` — drawing helpers, modals, menus, icon set, thumbnails;
-  exports `window.NengCore`.
-- `public/js/app.jsx` — main application state, tools, history, rendering and
-  layout.
+- `src/server.ts` — Express app, project API under `/api/projects`, static
+  files, vendor React/ReactDOM routes, SPA fallback.
+- `src/main.tsx` — browser entry point mounting the React app.
+- `src/App.tsx` — top-level layout wiring the editor hook to UI components.
+- `src/hooks/useEditor.ts` — React hook owning the editor runtime instance and
+  lifecycle effects (initial render, wheel zoom, selection animation, text
+  focus, global keyboard shortcuts).
+- `src/editor/` — framework-free editor engine split by concern:
+  - `Editor.ts` — typed editor interface shared by all modules.
+  - `runtime.ts`, `createEditor.ts` — state, refs, and module composition.
+  - `history.ts`, `layers.ts`, `painting.ts`, `text-edit.ts`, `image.ts`,
+    `io.ts`, `view.ts`, `render.ts`, `shortcuts.ts`.
+- `src/components/` — React UI split into `TopBar`, `MenuBar`, `OptionsBar`,
+  `Toolbar`, `Sidebar`, `StatusBar`, `ModalHost`, `ToastList`, `Icon`,
+  `RangeControl`, `LayerThumb`, plus `modals/` for each dialog.
+- `src/lib/` — `pure.ts` (color math, filters, flood fill, payload validation),
+  `constants.ts` (tools, fonts, defaults), `canvas.ts` (canvas/layer/text
+  primitives and drawing helpers).
+- `src/types.ts` — shared domain types.
+- `scripts/build.mjs` — esbuild build for browser, server, and pure bundles.
+- `public/index.html` — entry point loading the single built `/dist/app.js`.
 - `public/styles.css` — dark Photoshop-style UI.
+- `server.js` — compatibility shim re-exporting the built server bundle.
 - `tests/` — regression tests.

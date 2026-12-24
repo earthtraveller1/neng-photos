@@ -4,48 +4,68 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const Babel = require('@babel/standalone');
 
 const ROOT = path.join(__dirname, '..');
 
-function transform(relativePath) {
-    const filename = path.join(ROOT, relativePath);
-    const source = fs.readFileSync(filename, 'utf8');
-    return Babel.transform(source, { presets: ['react'], filename }).code;
+function collectSourceFiles(dir, out = []) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            collectSourceFiles(full, out);
+        } else if (/\.(ts|tsx)$/.test(entry.name)) {
+            out.push(full);
+        }
+    }
+    return out;
 }
 
-test('browser JSX sources compile with the same Babel react preset used in index.html', () => {
-    for (const file of ['public/js/core.jsx', 'public/js/app.jsx']) {
-        const output = transform(file);
-        assert.ok(output.length > 1000, `${file} should produce code`);
-        assert.doesNotMatch(output, /<[A-Z][A-Za-z]*[\s>]/, `${file} should not contain leftover JSX`);
-    }
-});
-
-test('index.html loads scripts in dependency order', () => {
+test('index.html loads the built bundle and does not compile JSX in the browser', () => {
     const html = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
-    const order = [
-        '/vendor/react.js',
-        '/vendor/react-dom.js',
-        '/vendor/babel.min.js',
-        '/js/pure.js',
-        '/js/core.jsx',
-        '/js/app.jsx'
-    ];
-    let last = -1;
-    for (const token of order) {
-        const index = html.indexOf(token);
-        assert.ok(index > last, `${token} should appear after the previous script`);
-        last = index;
-    }
-    assert.match(html, /<script type="text\/babel" data-presets="react" src="\/js\/core\.jsx"><\/script>/);
-    assert.match(html, /<script type="text\/babel" data-presets="react" src="\/js\/app\.jsx"><\/script>/);
+    assert.match(html, /<script src="\/dist\/app\.js"><\/script>/);
+    assert.doesNotMatch(html, /text\/babel|@babel|\.jsx/);
+    assert.ok(fs.existsSync(path.join(ROOT, 'public/dist/app.js')), 'run npm run build before tests');
+    assert.ok(fs.statSync(path.join(ROOT, 'public/dist/app.js')).size > 100000);
 });
 
-test('app source references the key Photoshop-style features', () => {
-    const app = fs.readFileSync(path.join(ROOT, 'public/js/app.jsx'), 'utf8');
-    const core = fs.readFileSync(path.join(ROOT, 'public/js/core.jsx'), 'utf8');
-    const combined = app + '\n' + core;
+test('project uses TypeScript with a real build step', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    assert.match(pkg.scripts.build, /scripts\/build\.mjs/);
+    assert.match(pkg.scripts.typecheck, /tsc --noEmit/);
+    assert.match(pkg.scripts.test, /typecheck/);
+    assert.ok(pkg.devDependencies.typescript);
+    assert.ok(pkg.devDependencies.esbuild);
+    assert.equal(pkg.dependencies['@babel/standalone'], undefined);
+
+    const tsconfig = JSON.parse(fs.readFileSync(path.join(ROOT, 'tsconfig.json'), 'utf8'));
+    assert.equal(tsconfig.compilerOptions.strict, true);
+    assert.equal(tsconfig.compilerOptions.jsx, 'react-jsx');
+
+    const files = collectSourceFiles(path.join(ROOT, 'src'));
+    assert.ok(files.some((file) => file.endsWith('App.tsx')));
+    assert.ok(files.some((file) => file.endsWith('.ts')));
+    assert.ok(files.some((file) => file.endsWith('.tsx')));
+    assert.equal(fs.existsSync(path.join(ROOT, 'public/js/app.jsx')), false);
+    assert.equal(fs.existsSync(path.join(ROOT, 'public/js/core.jsx')), false);
+});
+
+test('React UI is split into components and editor modules', () => {
+    const components = fs.readdirSync(path.join(ROOT, 'src/components'));
+    for (const file of ['TopBar.tsx', 'OptionsBar.tsx', 'Sidebar.tsx', 'Toolbar.tsx', 'ModalHost.tsx', 'StatusBar.tsx']) {
+        assert.ok(components.includes(file), `missing component ${file}`);
+    }
+    const modals = fs.readdirSync(path.join(ROOT, 'src/components/modals'));
+    for (const file of ['NewDocModal.tsx', 'SaveModal.tsx', 'OpenProjectModal.tsx', 'ResizeModal.tsx', 'AdjustModal.tsx', 'ShortcutsModal.tsx']) {
+        assert.ok(modals.includes(file), `missing modal ${file}`);
+    }
+    const editor = fs.readdirSync(path.join(ROOT, 'src/editor'));
+    for (const file of ['runtime.ts', 'history.ts', 'layers.ts', 'painting.ts', 'text-edit.ts', 'image.ts', 'io.ts', 'view.ts', 'render.ts', 'shortcuts.ts']) {
+        assert.ok(editor.includes(file), `missing editor module ${file}`);
+    }
+});
+
+test('browser source references the key Photoshop-style features', () => {
+    const files = collectSourceFiles(path.join(ROOT, 'src'));
+    const combined = files.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
     for (const feature of [
         'Layers',
         'blendMode',
@@ -68,7 +88,8 @@ test('app source references the key Photoshop-style features', () => {
     ]) {
         assert.ok(combined.includes(feature), `expected source to include ${feature}`);
     }
+    const constants = fs.readFileSync(path.join(ROOT, 'src/lib/constants.ts'), 'utf8');
     for (const tool of ['move', 'marquee', 'brush', 'eraser', 'bucket', 'gradient', 'eyedropper', 'rect', 'ellipse', 'line', 'text', 'crop', 'hand', 'zoom']) {
-        assert.match(core, new RegExp(`id: '${tool}'`), `tool ${tool} should be defined`);
+        assert.match(constants, new RegExp(`id: '${tool}'`), `tool ${tool} should be defined`);
     }
 });

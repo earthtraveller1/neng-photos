@@ -72,31 +72,26 @@ test('health endpoint responds', async () => {
     assert.equal(data.name, 'Neng Photos');
 });
 
-test('serves the app shell, scripts and vendor bundles', async () => {
+test('serves the built app shell, bundle and vendor files', async () => {
     const index = await request('GET', '/');
     assert.equal(index.res.status, 200);
     assert.match(index.data, /<title>Neng Photos<\/title>/);
-    assert.match(index.data, /\/js\/core\.jsx/);
-    assert.match(index.data, /\/js\/app\.jsx/);
-    assert.match(index.data, /type="text\/babel"/);
-    assert.match(index.data, /\/vendor\/react\.js/);
+    assert.match(index.data, /\/dist\/app\.js/);
+    assert.doesNotMatch(index.data, /text\/babel|\/js\/(core|app)\.jsx/);
 
     const css = await request('GET', '/styles.css');
     assert.equal(css.res.status, 200);
     assert.match(css.data, /\.toolbar/);
 
-    const core = await request('GET', '/js/core.jsx');
-    assert.equal(core.res.status, 200);
-    assert.match(core.data, /window\.NengCore/);
-
-    const app = await request('GET', '/js/app\.jsx');
+    const app = await request('GET', '/dist/app.js');
     assert.equal(app.res.status, 200);
+    assert.match(app.res.headers.get('content-type') || '', /javascript/);
+    assert.ok(app.data.length > 100000, 'the browser bundle should be built by esbuild');
     assert.match(app.data, /Neng Photos/);
 
     for (const [url, marker] of [
         ['/vendor/react.js', 'React'],
-        ['/vendor/react-dom.js', 'ReactDOM'],
-        ['/vendor/babel.min.js', 'Babel']
+        ['/vendor/react-dom.js', 'ReactDOM']
     ]) {
         const vendor = await request('GET', url);
         assert.equal(vendor.res.status, 200, url);
